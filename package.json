@@ -1,1 +1,1 @@
-{"description":"Winter fog train-connection risk alerts, built on AWS","engines":{"node":">=20"},"name":"fog-mode","private":true,"scripts":{"test":"node test/risk.test.js"},"version":"0.1.0"}
+{"description":"Winter fog train-connection risk alerts, built on AWS","engines":{"node":">=20"},"name":"fog-mode","private":true,"scripts":{"simulate":"node src/simulate.ts","test":"node test/risk.test.ts"},"type":"module","version":"0.1.0"}
