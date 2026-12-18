@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Fog Mode — will you make your connection?</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #0e1622; color: #e8eef6; }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 20px; }
+  h1 { font-size: 2rem; margin-bottom: 4px; }
+  p.sub { color: #9db2c8; margin-top: 0; }
+  label { display: block; margin: 16px 0 6px; font-size: .9rem; color: #c6d4e4; }
+  input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #2b3d55; background: #16233a; color: #fff; box-sizing: border-box; }
+  button { margin-top: 20px; width: 100%; padding: 14px; border: 0; border-radius: 10px; background: #f5a623; font-weight: 700; cursor: pointer; }
+  #result { margin-top: 24px; padding: 18px; border-radius: 12px; background: #16233a; display: none; }
+  .safe { border-left: 6px solid #2ecc71; } .tight { border-left: 6px solid #f1c40f; }
+  .risky { border-left: 6px solid #e67e22; } .missed { border-left: 6px solid #e74c3c; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🌫️ Fog Mode</h1>
+  <p class="sub">Winter fog, late train, tight connection? Check if you'll make it — before the platform tells you.</p>
+  <label>First train scheduled arrival</label>
+  <input id="arrival" type="datetime-local" />
+  <label>Connecting train departure</label>
+  <input id="departure" type="datetime-local" />
+  <label>Current delay of first train (minutes)</label>
+  <input id="delay" type="number" value="30" min="0" />
+  <label>Fog severity (0 = clear, 100 = dense fog)</label>
+  <input id="fog" type="range" min="0" max="100" value="60" />
+  <button id="check">Check my connection</button>
+  <div id="result"></div>
+</main>
+<script>
+  // Local demo of the same logic the Lambda runs; swap API_URL to use the deployed endpoint.
+  const API_URL = "";
+  function assess({ firstLegArrival, secondLegDeparture, delayMinutes, fogFactor }) {
+    const buffer = Math.round((new Date(secondLegDeparture) - new Date(firstLegArrival)) / 60000);
+    const expectedDelay = Math.round(delayMinutes * (1 + fogFactor * 0.5));
+    const effective = buffer - expectedDelay - 10;
+    const level = effective >= 30 ? "safe" : effective >= 10 ? "tight" : effective >= 0 ? "risky" : "missed";
+    const actions = {
+      safe: "Connection looks comfortable. We'll keep watching and alert you if fog worsens.",
+      tight: "Connection is tight. Head straight to your platform on arrival.",
+      risky: "Connection is at risk. Consider the next train and tell anyone meeting you.",
+      missed: "You will likely miss this connection. Book the next train now while seats remain."
+    };
+    return { level, effectiveBufferMinutes: effective, expectedDelayMinutes: expectedDelay, action: actions[level] };
+  }
+  document.getElementById("check").onclick = async () => {
+    const payload = {
+      firstLegArrival: document.getElementById("arrival").value,
+      secondLegDeparture: document.getElementById("departure").value,
+      delayMinutes: Number(document.getElementById("delay").value),
+      fogFactor: Number(document.getElementById("fog").value) / 100
+    };
+    let r;
+    if (API_URL) {
+      r = await (await fetch(API_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })).json();
+    } else {
+      r = assess(payload);
+    }
+    const el = document.getElementById("result");
+    el.className = r.level; el.style.display = "block";
+    el.innerHTML = `<strong>${r.level.toUpperCase()}</strong> — effective buffer ${r.effectiveBufferMinutes} min after expected delay of ${r.expectedDelayMinutes} min.<br>${r.action}`;
+  };
+</script>
+</body>
+</html>
